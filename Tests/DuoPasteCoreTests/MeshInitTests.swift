@@ -311,6 +311,7 @@ private func makeEmptyDB(at dir: URL) throws -> URL {
     let dir = tempDir()
     let cfg = try writeConfig("""
     {
+        "automatic_snapshots": false,
         "hotkey": { "key": "K", "modifiers": ["cmd", "shift"] },
         "capture": { "max_blob_mb": 64, "max_text_kb": 1024 },
         "ocr": { "enabled": false, "languages": ["zh-Hans"] },
@@ -326,6 +327,7 @@ private func makeEmptyDB(at dir: URL) throws -> URL {
         daemonLabel: "io.duopaste.agent"
     )
     let after = try Config.load(from: cfg)
+    #expect(!after.automaticSnapshots)
     #expect(after.hotkey.key == "K")
     #expect(Set(after.hotkey.modifiers) == Set(["cmd", "shift"]))
     #expect(after.capture.maxBlobBytes == 64 * 1024 * 1024)

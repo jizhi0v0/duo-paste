@@ -14,7 +14,7 @@ on:
         default: false
 
 concurrency:
-  # self-hosted mac 上签名/公证动全局 keychain + 共享 temp，串行所有 release ref。
+  # 串行发布，避免并发写入 appcast。
   group: release-duopaste
   cancel-in-progress: false
 
@@ -79,7 +79,7 @@ jobs:
   build-macos:
     name: Build, sign & notarize
     needs: prepare
-    runs-on: [self-hosted, macOS, ARM64]
+    runs-on: macos-26
     timeout-minutes: 45
     outputs:
       dmg_name: ${{ steps.dmg.outputs.dmg_name }}
@@ -249,18 +249,7 @@ jobs:
           echo "ed_sig=$ED_SIG" >> "$GITHUB_OUTPUT"
           echo "length=$LENGTH" >> "$GITHUB_OUTPUT"
 
-      - name: Stash DMG to permanent dir
-        if: always() && env.DMG_PATH != ''
-        run: |
-          set -euo pipefail
-          # STASH_PATH 是完整文件路径（含 dmg 文件名），不是目录——publish job 的 Copy DMG
-          # 步骤按同样路径 test -f 取回。
-          STASH_PATH="$HOME/duopaste-builds/${{ steps.dmg.outputs.dmg_name }}"
-          mkdir -p "$(dirname "$STASH_PATH")"
-          cp "$DMG_PATH" "$STASH_PATH"
-
       - name: Upload DMG artifact
-        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: macos-dmg
@@ -281,7 +270,7 @@ jobs:
   publish:
     name: Publish release + appcast
     needs: [prepare, build-macos]
-    runs-on: [self-hosted, macOS, ARM64]
+    runs-on: macos-26
     timeout-minutes: 10
     steps:
       - name: Checkout source repo
@@ -289,15 +278,11 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Copy DMG from local stash
-        env:
-          DMG_NAME: ${{ needs.build-macos.outputs.dmg_name }}
-        run: |
-          set -euo pipefail
-          STASH="$HOME/duopaste-builds/${DMG_NAME}"
-          test -f "$STASH" || { echo "::error::stash DMG missing: $STASH"; exit 1; }
-          mkdir -p artifacts/macos-dmg
-          cp "$STASH" artifacts/macos-dmg/
+      - name: Download signed DMG
+        uses: actions/download-artifact@v4
+        with:
+          name: macos-dmg
+          path: artifacts/macos-dmg
 
       - name: Checkout releases repo
         uses: actions/checkout@v4
@@ -339,8 +324,13 @@ jobs:
               tree = ET.parse(path); root = tree.getroot()
               ch = root.find("channel")
               items = ch.findall("item") if ch is not None else []
-              if items:
-                  g = items[0].find("guid")
+              # 不替换已在更新源中的包，避免重签后旧签名失效。
+              if any(e.get("url") == dmg_url for e in ch.findall("item/enclosure")):
+                  raise SystemExit("This DMG is already published. Use a new version.")
+              # 同一提交先发布 beta 再发布正式版时，跳过刚生成的 beta。
+              previous = next((it for it in items if it.findtext("guid") != full_sha), None)
+              if previous is not None:
+                  g = previous.find("guid")
                   if g is not None and g.text: prev_sha = g.text.strip()
           else:
               root = ET.Element("rss", {"version": "2.0"})
@@ -405,22 +395,6 @@ jobs:
           print(f"✅ appcast updated with {len(commits)} commit(s)")
           PY
           head -30 "$APPCAST"
-
-      - name: Commit + push appcast
-        working-directory: releases-repo
-        env:
-          VERSION: ${{ needs.prepare.outputs.version }}
-        run: |
-          set -euo pipefail
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add appcast.xml
-          if git diff --cached --quiet; then
-            echo "no appcast change"
-          else
-            git commit -m "release: ${VERSION}"
-            git push
-          fi
 
       # continue-on-error：这一步的失败**不可信**。2026-08-12 的 run 31577953326 在
       # 'Uploading …dmg' 之后报 `other side closed` 判失败，但 asset 实际已完整落地
@@ -547,3 +521,19 @@ jobs:
 
           echo "::error::${DMG_NAME} 在 6 次尝试后仍未完整落地到 release ${TAG}"
           exit 1
+
+      - name: Commit + push appcast
+        working-directory: releases-repo
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add appcast.xml
+          if git diff --cached --quiet; then
+            echo "no appcast change"
+          else
+            git commit -m "release: ${VERSION}"
+            git push
+          fi

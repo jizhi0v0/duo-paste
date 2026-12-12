@@ -7,9 +7,11 @@ final class SnapshotScheduler {
     private let deps: AppDependencies
     private let interval: TimeInterval
     private var timer: Timer?
+    var automaticSnapshots: Bool
 
     init(deps: AppDependencies, interval: TimeInterval = 3600) {
         self.deps = deps
+        self.automaticSnapshots = deps.config.automaticSnapshots
         self.interval = interval
     }
 
@@ -48,6 +50,15 @@ final class SnapshotScheduler {
     }
 
     private func runOnce() {
+        if automaticSnapshots {
+            createSnapshot()
+        }
+        // 快照开关只影响数据库备份，附件回收仍按小时执行。
+        runOrphanBlobDrain()
+        runBlobWatermarkGC()
+    }
+
+    private func createSnapshot() {
         do {
             let url = try Snapshot.takeSnapshot(database: deps.database, paths: deps.paths)
             let deleted = try Snapshot.prune(snapshotsDir: deps.paths.snapshotsDir)
@@ -55,12 +66,6 @@ final class SnapshotScheduler {
         } catch {
             fputs("snapshot failed: \(error)\n", stderr)
         }
-        // 孤儿 blob 清理：跟磁盘压力无关——所有 ref 行已 tombstone 的 sha，留着没用
-        // 只占空间。无条件每小时 drain，让用户软删后字节按节奏回归
-        runOrphanBlobDrain()
-        // 水位预防档：tick 末尾顺路跑一次 blob LRU GC。snapshot 失败不影响这条路径——
-        // 反而磁盘满导致 snapshot 失败时这里腾空间是最有用的（下个 tick snapshot 就成功）
-        runBlobWatermarkGC()
     }
 
     private func runOrphanBlobDrain() {

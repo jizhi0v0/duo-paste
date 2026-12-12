@@ -383,19 +383,14 @@ public enum Admin {
             }
         }
 
-        let newConfig = Config(
-            serve: true,
-            serveHost: serveHost ?? oldConfig.serveHost,
-            servePort: servePort ?? oldConfig.servePort,
-            serveTLS: finalServeTLS,
-            tlsCertPath: finalCertPath,
-            tlsKeyPath: finalKeyPath,
-            peers: peers,
-            mesh: oldConfig.mesh,
-            ocr: oldConfig.ocr,
-            capture: oldConfig.capture,
-            hotkey: oldConfig.hotkey
-        )
+        var newConfig = oldConfig
+        newConfig.serve = true
+        newConfig.serveHost = serveHost ?? oldConfig.serveHost
+        newConfig.servePort = servePort ?? oldConfig.servePort
+        newConfig.serveTLS = finalServeTLS
+        newConfig.tlsCertPath = finalCertPath
+        newConfig.tlsKeyPath = finalKeyPath
+        newConfig.peers = peers
 
         // dry-run：跑完所有预检 + 组好 newConfig 但**不**真写
         if dryRun {

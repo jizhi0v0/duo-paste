@@ -43,6 +43,7 @@ public struct Config: Codable, Sendable, Equatable {
     /// macOS pasteboard 自身仍可正常 Cmd+V 粘贴——只是不进 duo-paste 历史。
     /// 默认值见 CaptureLimits.default。
     public var capture: CaptureLimits
+    public var automaticSnapshots = true
 
     /// 全局快捷键。默认 ⌥⌘V（跟硬编码历史值一致）。改了 config.json 后要重启 daemon
     public var hotkey: HotkeyConfig
@@ -458,6 +459,7 @@ public struct Config: Codable, Sendable, Equatable {
         case mesh
         case ocr
         case capture
+        case automaticSnapshots = "automatic_snapshots"
         case hotkey
     }
 
@@ -473,6 +475,7 @@ public struct Config: Codable, Sendable, Equatable {
         self.mesh = try c.decodeIfPresent(MeshConfig.self, forKey: .mesh) ?? .default
         self.ocr = try c.decodeIfPresent(OCRSettings.self, forKey: .ocr) ?? .default
         self.capture = try c.decodeIfPresent(CaptureLimits.self, forKey: .capture) ?? .default
+        self.automaticSnapshots = try c.decodeIfPresent(Bool.self, forKey: .automaticSnapshots) ?? true
         self.hotkey = try c.decodeIfPresent(HotkeyConfig.self, forKey: .hotkey) ?? .default
     }
 
@@ -504,6 +507,7 @@ public struct Config: Codable, Sendable, Equatable {
         dict.removeValue(forKey: "primary_url")
         dict.removeValue(forKey: "pull")
 
+        dict[CodingKeys.automaticSnapshots.rawValue] = cfg.automaticSnapshots
         dict[CodingKeys.serve.rawValue] = cfg.serve
         dict[CodingKeys.serveHost.rawValue] = cfg.serveHost
         dict[CodingKeys.servePort.rawValue] = cfg.servePort

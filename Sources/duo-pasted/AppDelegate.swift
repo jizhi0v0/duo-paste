@@ -128,6 +128,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         fputs("capture exclusions reloaded: \(cfg.capture.excludedBundleIDs.count) bundle id(s)\n", stderr)
     }
 
+    func setAutomaticSnapshots(_ enabled: Bool) {
+        snapshotScheduler?.automaticSnapshots = enabled
+    }
+
     func pauseCapture(minutes: Int) {
         state.pauseCapture(for: TimeInterval(max(1, minutes) * 60))
     }

@@ -8,7 +8,7 @@
 - 对称多 Mac mesh：每台 Mac 都写本机数据、pull 其他 peer，WebSocket 只负责低延迟唤醒；没有 primary/client 单点。
 - 本地优先：搜索始终走本机 FTS；blob 可完整 mirror，也可在查看时按需拉取。
 - iOS：完整 metadata + cursor 持久化到本机 SQLite/FTS，断网搜索不依赖 Mac；Bonjour 仅发现附近 Mac，配对必须扫描含当前 TLS leaf SHA-256 的 QR，再输入同屏 6 位 PIN。每台 iOS 使用独立凭据，可在 Mac Settings 单独撤销。
-- 可恢复：小时级 snapshot，提供 verify、dry-run、peer 补齐和原子 restore。
+- 可恢复：默认每小时创建本机数据库快照。可在「设置 → 常规 → 本机备份」关闭「自动创建快照」（配置项 `automatic_snapshots`）。应用后无需重启，已有快照仍可验证和恢复，附件回收照常运行。
 - 可诊断：Settings 与 `mesh-doctor` 主动报告 leaf certificate 的 SAN、到期日和 30/7/1 天预警；安全诊断包只导出脱敏运维信息。
 - 882 个 Swift 测试通过；后续工作与验收标准只看 [`docs/roadmap.md`](docs/roadmap.md)。
 
