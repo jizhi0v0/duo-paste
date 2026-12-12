@@ -36,6 +36,20 @@ private func recoveryItem(
 
 @Suite(.serialized)
 struct SnapshotRecoveryTests {
+    @Test func automaticSnapshotsDefaultOnAndPersistPerDevice() throws {
+        let paths = makeSnapshotRecoveryPaths()
+        defer { try? FileManager.default.removeItem(at: paths.root) }
+        try Data(#"{"serve":false}"#.utf8).write(to: paths.configFile)
+        var config = try Config.load(from: paths.configFile)
+        #expect(config.automaticSnapshots)
+        config.automaticSnapshots = false
+        try Config.write(config, to: paths.configFile)
+        #expect(try !Config.load(from: paths.configFile).automaticSnapshots)
+        config.automaticSnapshots = true
+        try Config.write(config, to: paths.configFile)
+        #expect(try Config.load(from: paths.configFile).automaticSnapshots)
+    }
+
     @Test func listAndVerifyReportIntegrityCountsAndMissingBlobs() async throws {
         let paths = makeSnapshotRecoveryPaths()
         let database = try Database(path: paths.mainDB)

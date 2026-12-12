@@ -107,6 +107,7 @@ final class SettingsModel {
         var a = config
         var b = initial
         a.hotkey = initial.hotkey
+        a.automaticSnapshots = initial.automaticSnapshots
         // 排除列表由 watcher + CaptureService 双 gate 热重载，不需要重启。
         a.capture.excludedBundleIDs = initial.capture.excludedBundleIDs
         b.capture.excludedBundleIDs = initial.capture.excludedBundleIDs
@@ -119,6 +120,7 @@ final class SettingsModel {
         let restartNeeded = needsRestart
         do {
             try Config.write(config, to: configPath)
+            AppDelegate.shared?.setAutomaticSnapshots(config.automaticSnapshots)
             initial = config
             if hotkeyChanged {
                 AppDelegate.shared?.reloadHotkey()

@@ -16,6 +16,12 @@ struct GeneralPane: View {
                 AccessibilityPermissionCard(appState: appState)
             }
             storageModeCard
+            SettingsCard(
+                header: "本机备份",
+                footer: "每小时备份一次本机剪贴板数据库。关闭后保留已有快照，附件清理照常运行。"
+            ) {
+                SettingsToggleField(title: "自动创建快照", isOn: $model.config.automaticSnapshots)
+            }
             meshCard
             if let appState {
                 TransportStatusCard(appState: appState)

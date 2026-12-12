@@ -53,6 +53,10 @@ let package = Package(
             ]
         ),
         .testTarget(
+            name: "DuoPasteDaemonTests",
+            dependencies: ["duo-pasted", "DuoPasteCore"]
+        ),
+        .testTarget(
             name: "DuoPasteCoreTests",
             dependencies: ["DuoPasteCore"]
         ),
